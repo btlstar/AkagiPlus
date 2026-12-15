@@ -1,7 +1,8 @@
 {
   "upstream": "Xerxes-2/MajsoulMax-rs",
   "version": "0.7.0",
-  "snapshot": "0.16.293-4.0.51",
+  "snapshot": "0.16.299-4.0.51",
+  "snapshot_source": "https://github.com/Avenshy/MajsoulData/releases/tag/0.16.299-4.0.51",
   "source_hashes": {
     "src/modder.rs": "9b28b19e40e6ef800fde04d2e98efae489b5f9ff98f4140811d296d2466e3cb1",
     "src/parser.rs": "c7c634cfea528b989504c5df0efd6a37721827950b8e51edc69572de369549c2",

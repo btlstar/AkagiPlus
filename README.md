@@ -1,12 +1,12 @@
 # AkagiPlus
 
-基于 [Akagi 3.9.0](https://github.com/shinkuan/Akagi/releases/tag/v3.9.0) 的麻将 AI 与本地装扮扩展，提供统一游戏启动入口、多个平台的装扮插件，以及 Archer API 三麻 / 四麻引擎接入。
+基于 [Akagi 上游](https://github.com/shinkuan/Akagi) 的麻将 AI 与本地装扮扩展，提供统一游戏启动入口、多个平台的装扮插件，以及 Archer API 三麻 / 四麻引擎接入。
 
-[English](README.en.md) · [繁體中文](README.zh-TW.md) · [下载 Windows 版](https://github.com/btlstar/AkagiPlus/releases/tag/v3.9.0-plus.6)
+[English](README.en.md) · [繁體中文](README.zh-TW.md) · [下载 Windows 版](https://github.com/btlstar/AkagiPlus/releases/latest)
 
 ## 下载与使用
 
-下载 [AkagiPlus-3.9.0-plus.6-windows-x64.zip](https://github.com/btlstar/AkagiPlus/releases/download/v3.9.0-plus.6/AkagiPlus-3.9.0-plus.6-windows-x64.zip)，完整解压后运行 `AkagiPlus.exe`，保留相邻目录。需要 Windows x64 和 WebView2；无需另装 Python 或 Node。
+下载 [Windows x64 完整包](https://github.com/btlstar/AkagiPlus/releases/latest)，完整解压后运行 `AkagiPlus.exe`，保留相邻目录。需要 Windows x64 和 WebView2；无需另装 Python 或 Node。
 
 1. 在「总览」选择游戏平台并配置游戏路径。
 2. 在「装扮」启用或安装对应插件；安装、更新和还原前先退出游戏。
@@ -18,21 +18,24 @@
 
 | 平台 | 装扮插件 | 使用条件 |
 |---|---|---|
-| [雀魂](plugins/majsoulmax-rs/README.md) | [MajsoulMax-rs](https://github.com/Xerxes-2/MajsoulMax-rs) 0.7.0 | 专用浏览器；装扮使用 MITM 捕获 |
+| [雀魂](plugins/majsoulmax-rs/README.md) | [MajsoulMax-rs](https://github.com/Xerxes-2/MajsoulMax-rs) | 专用浏览器；装扮使用 MITM 捕获 |
 | 天凤 | — | 浏览器捕获与 AI 建议 |
 | [麻雀一番街](docs/RIICHICITY.md) | [RiichiCityStyle](https://github.com/btlstar/RiichiCityStyle) | Windows 客户端；AI 需要 Proxifier，装扮无需代理 |
 | [掌心全民麻将](plugins/zhangxinplus/README.md) | [ZhangxinPlus](https://github.com/btlstar/ZhangxinPlus) | 普通立直友人局三麻 / 四麻；无需代理 |
 | [天月麻雀](plugins/amatsuki/README.md) | [AmatsukiStyle](https://github.com/btlstar/AmatsukiStyle) | 普通立直三麻 / 四麻；无需代理 |
+| HoloJong（ホロじゃん） | — | Windows 客户端；在总览配置游戏程序路径，AI 使用 MITM 捕获 |
+
+HoloJong 请在「总览」的路径配置中选择 Windows 游戏程序；需要 AI 建议时，将客户端连接路由到 AkagiPlus 的本机 HTTP 代理。
 
 掌心、天月暂不支持特殊玩法、中途恢复与自动操作。本地装扮不改变服务器上的真实拥有物和养成进度。
 
 ## Archer API
 
-内置 Archer API 0.4.6，可分别配置三麻、四麻模型，新对局按人数自动选择。支持局前连接检测，以及动作、牌图和候选权重显示；候选百分比合计 100%，表示相对权重，并非胜率。
+内置 Archer API，可分别配置三麻、四麻模型，新对局按人数自动选择。支持局前连接检测，以及动作、牌图和候选权重显示；候选百分比合计 100%，表示相对权重，并非胜率。
 
 在「机器人」页的 Archer API 卡片获取模型、检查连接并保存配置。需要自己的 Archer API 密钥和 Token 余额。首次使用若提示环境未安装，先点击安装环境，再启用四麻、三麻开关。详见[Archer 配置说明](mjai_bot/archer-api/README.md)。
 
-完整包已包含 Archer；同一 [发布页](https://github.com/btlstar/AkagiPlus/releases/tag/v3.9.0-plus.6) 也提供独立插件 ZIP。
+完整包已包含 Archer；同一 [发布页](https://github.com/btlstar/AkagiPlus/releases/latest) 也提供独立插件 ZIP。
 
 ## 界面预览
 

@@ -1,4 +1,5 @@
 import { useEffect } from 'react'
+import i18n from 'i18next'
 import { HAS_TAURI, invoke, listen } from '@/lib/tauri'
 import type {
   AnalysisResult,
@@ -10,6 +11,7 @@ import type {
   HistoryEvent,
   MahgenView,
   MjaiEvent,
+  MouseCalibrationStatus,
   Notification,
   OverlayConfig,
   Snapshot,
@@ -23,7 +25,9 @@ import { useApiStatusStore } from '@/stores/apiStatusStore'
 import { useInstallStore } from '@/stores/installStore'
 import { useConfigStore } from '@/stores/configStore'
 import { useHistoryStore } from '@/stores/historyStore'
+import { useMouseCalibrationStore } from '@/stores/mouseCalibrationStore'
 import { toast, type ToastSeverity } from '@/components/ui/sonner'
+import { osNotify } from '@/lib/osNotify'
 
 // Backend `Notification.level` ∈ {info,success,warn,error}; toast helper
 // uses `warning`. Map across.
@@ -70,6 +74,12 @@ export function useTauriBridge() {
       }
       await refreshGame()
       try {
+        const m = await invoke<MouseCalibrationStatus>('mouse_calibration_status')
+        if (!cancelled) useMouseCalibrationStore.getState().setStatus(m)
+      } catch {
+        /* ignore */
+      }
+      try {
         const a = await invoke<AnalysisResult | null>('get_analysis')
         if (!cancelled) useAnalysisStore.getState().set(a)
       } catch {
@@ -112,6 +122,18 @@ export function useTauriBridge() {
 
     listen<CaptureStatus>('capture-status', (s) => {
       useCaptureStore.getState().set(s)
+    }).then((u) => unlistens.push(u))
+
+    listen<MouseCalibrationStatus>('mouse-calibration', (m) => {
+      useMouseCalibrationStore.getState().setStatus(m)
+    }).then((u) => unlistens.push(u))
+
+    listen<null>('majsoul-page-hidden', () => {
+      void osNotify(
+        'majsoul-page-hidden',
+        i18n.t('settings.autoplay.page_hidden_title'),
+        i18n.t('settings.autoplay.page_hidden_body'),
+      )
     }).then((u) => unlistens.push(u))
 
     listen<BotResponse>('bot-response', (r) => {

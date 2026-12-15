@@ -47,10 +47,13 @@ pub fn python() -> Result<PathBuf> {
 fn is_native(c: &AppConfig) -> bool {
     matches!(
         c.platform.kind,
-        Platform::RiichiCity | Platform::Zhangxin | Platform::Amatsuki
+        Platform::RiichiCity | Platform::Zhangxin | Platform::Amatsuki | Platform::HoloMahjong
     )
 }
 fn native_client(c: &AppConfig) -> PathBuf {
+    if c.platform.kind == Platform::HoloMahjong {
+        return c.proxy.holomahjong.client_path.clone();
+    }
     if c.platform.kind == Platform::Amatsuki {
         return crate::capture::amatsuki::client_path(&c.proxy.amatsuki.client_path);
     }
@@ -225,6 +228,9 @@ async fn ready(state: &AppState, c: &AppConfig) -> Result<()> {
     Ok(())
 }
 fn browser_args(c: &AppConfig, profile: &Path, ca: &[u8]) -> Result<Vec<String>> {
+    if c.platform.kind == Platform::HoloMahjong {
+        bail!("HoloJong 需要 Windows 客户端，请选择游戏程序。");
+    }
     use hudsucker::rustls::pki_types::{pem::PemObject, CertificateDer};
     let certificate =
         CertificateDer::from_pem_slice(ca).context("本机捕获证书尚未生成，请稍后重试。")?;
@@ -254,10 +260,30 @@ fn browser_args(c: &AppConfig, profile: &Path, ca: &[u8]) -> Result<Vec<String>>
         u.to_string(),
     ])
 }
+fn validate_holo_launch(c: &AppConfig) -> Result<()> {
+    if c.platform.kind == Platform::HoloMahjong {
+        if c.capture.mode != CaptureMode::Mitm || !c.proxy.enabled {
+            bail!("HoloJong 需要 MITM 捕获，请在设置中启用 MITM。");
+        }
+        let path = native_client(c);
+        if !path.is_absolute()
+            || !path.is_file()
+            || !path
+                .extension()
+                .and_then(|ext| ext.to_str())
+                .is_some_and(|ext| ext.eq_ignore_ascii_case("exe"))
+        {
+            bail!("未找到 HoloJong 客户端，请选择 Windows 游戏程序（.exe）。");
+        }
+    }
+    Ok(())
+}
+
 async fn launch_inner(state: &AppState) -> Result<LaunchStatus> {
     #[cfg(not(windows))]
     bail!("本次 GUI 游戏启动入口暂仅提供 Windows 版本。");
     let c = state.config.read().await.clone();
+    validate_holo_launch(&c)?;
     let active = ids(c.clone()).await?;
     if !active.is_empty() {
         ready(state, &c).await?;
@@ -448,6 +474,30 @@ mod tests {
             || s == "about:blank"
             || s == "--no-sandbox"));
     }
+    #[test]
+    fn holomahjong_requires_native_client_and_ignores_saved_majsoul_url() {
+        let mut c = AppConfig::default();
+        c.platform.kind = Platform::HoloMahjong;
+        c.capture.chromium.start_url = "https://game.maj-soul.com/1/".into();
+        c.capture.mode = CaptureMode::Chromium;
+        assert!(is_native(&c));
+        assert!(validate_holo_launch(&c).is_err());
+        c.capture.mode = CaptureMode::Mitm;
+        assert!(validate_holo_launch(&c).is_err());
+        assert!(browser_args(&c, Path::new("profile"), b"").is_err());
+
+        let tmp = tempfile::tempdir().unwrap();
+        let exe = tmp.path().join("HoloJong.exe");
+        std::fs::write(&exe, b"").unwrap();
+        c.proxy.holomahjong.client_path = exe.clone();
+        assert!(validate_holo_launch(&c).is_ok());
+        assert_eq!(native_client(&c), exe);
+        for kind in [Platform::Majsoul, Platform::Tenhou] {
+            c.platform.kind = kind;
+            assert!(!is_native(&c));
+        }
+    }
+
     #[test]
     fn invalid_game_scheme_is_rejected() {
         let key = rcgen::KeyPair::generate().unwrap();

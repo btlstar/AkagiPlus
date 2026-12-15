@@ -169,6 +169,7 @@ impl Harness {
         let config = ProxyConfig {
             majsoulmax: Default::default(),
             zhangxinplus: Default::default(),
+            holomahjong: Default::default(),
             amatsuki: Default::default(),
             riichicity_unlock: Default::default(),
             enabled: true,

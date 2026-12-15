@@ -6,6 +6,7 @@ use std::path::PathBuf;
 pub struct ProxyConfig {
     pub enabled: bool,
     pub zhangxinplus: NativeClientConfig,
+    pub holomahjong: NativeClientConfig,
     pub amatsuki: AmatsukiConfig,
     pub riichicity_unlock: crate::proxy::riichicity_unlock::RiichiCityUnlockConfig,
     pub majsoulmax: crate::proxy::majsoulmax::MajsoulMaxConfig,
@@ -53,6 +54,7 @@ impl Default for ProxyConfig {
         Self {
             enabled: true,
             zhangxinplus: Default::default(),
+            holomahjong: Default::default(),
             amatsuki: Default::default(),
             majsoulmax: Default::default(),
             riichicity_unlock: Default::default(),

@@ -1,11 +1,14 @@
 import type { LucideIcon } from 'lucide-react'
 import {
   AppWindow,
+  Bell,
   Bot,
   Brain,
   CloudCog,
   CreditCard,
+  Crown,
   Download,
+  Eye,
   Gamepad2,
   Package,
   RefreshCw,
@@ -47,6 +50,8 @@ export type AnnouncementEntry = {
   version?: string
   /** Optional bundled image shown expanded; requires `<id>.image_alt`. */
   image?: string
+  /** `small` shows the image as a centred logo instead of full width. */
+  imageSize?: 'full' | 'small'
   /** Optional external action URL; requires `<id>.link_label`. */
   link?: string
   features: AnnouncementFeature[]
@@ -59,6 +64,18 @@ export type AnnouncementEntry = {
  * committed entry here. See README.md in this directory for the workflow.
  */
 export const ANNOUNCEMENTS: AnnouncementEntry[] = [
+  {
+    id: 'v3_10_0',
+    date: '2026-12-13',
+    version: '3.10.0',
+    image: mjotlogodarkbg,
+    imageSize: 'small',
+    features: [
+      { icon: Crown, key: 'max_plan' },
+      { icon: Eye, key: 'majsoul_visible' },
+      { icon: Bell, key: 'server_notices' },
+    ],
+  },
   {
     id: 'plus_3_9_0_6',
     date: '2026-11-26',
@@ -131,6 +148,7 @@ export const ANNOUNCEMENTS: AnnouncementEntry[] = [
     date: '2026-08-12',
     version: '3.5.0',
     image: mjotlogodarkbg,
+    imageSize: 'small',
     features: [
       { icon: CreditCard, key: 'checkout' },
       { icon: CloudCog, key: 'health' },
