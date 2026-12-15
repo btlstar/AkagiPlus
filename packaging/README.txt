@@ -19,7 +19,7 @@ RiichiCityStyle 装扮在「装扮」页安装、更新和还原；仅装扮无�
 HoloJong：在「总览」选择 Windows 游戏程序。AI 建议需要将客户端连接路由到本机 MITM 捕获代理。
 
 天月与掌心的特殊玩法、中途恢复和自动操作暂不支持。
-掌心头像和语音尚未完整适配。装扮与 AI 的具体范围见对应插件使用说明。
+各平台的头像、语音和 AI 支援范围见对应插件使用说明。
 独立工具与内置装扮无需重复启用；恢复时保留与游戏目录匹配的备份。
 独立装扮项目：
 RiichiCityStyle：https://github.com/btlstar/RiichiCityStyle

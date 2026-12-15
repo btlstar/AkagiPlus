@@ -9,6 +9,7 @@ from majsoulmax.proto import basic_pb2
 pool,classes,methods=build_protocol((ROOT/"plugins/majsoulmax-rs/liqi_config/liqi.desc").read_bytes())
 pb=SimpleNamespace(**classes)
 NATIVE=ROOT/"plugins/majsoulmax-rs/majsoulmax-worker.exe"
+SNAPSHOT=json.loads((NATIVE.parent/"SOURCE.json").read_text(encoding="utf-8"))["snapshot"]
 
 def frame(kind,method,payload,ident=1):
     wrapper=basic_pb2.BaseMessage(method_name="" if kind==3 else method,data=payload.SerializeToString())
@@ -48,7 +49,7 @@ class NativeTests(unittest.TestCase):
         started=time.perf_counter()
         ready=self.read_response()
         self.assertTrue(ready["ready"],ready)
-        self.assertIn("0.16.293",ready["snapshot"])
+        self.assertIn(SNAPSHOT,ready["snapshot"])
         self.start_ms=(time.perf_counter()-started)*1000
 
     def stop(self):
