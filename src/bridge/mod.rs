@@ -107,12 +107,20 @@ pub struct BridgeHooks {
     /// Majsoul: counter bumped on every uplink input command, so autoplay can
     /// verify a click registered (see `autoplay::verify`).
     pub input_watch: Option<crate::autoplay::verify::SharedInputWatch>,
+    /// Majsoul: where the client's per-kyoku `logReport` goes (see
+    /// `autoplay::majsoul::calibration`).
+    pub mouse_reports: Option<
+        tokio::sync::broadcast::Sender<crate::autoplay::majsoul::calibration::LogReportSample>,
+    >,
     /// Tenhou: hand at Tenhou tile-index resolution plus the current decision
     /// window, needed to encode a client frame (see `autoplay::tenhou_state`).
     pub tenhou_state: Option<crate::autoplay::tenhou_state::SharedTenhouState>,
     /// Riichi City: frame-injection gate, maintained by the bridge between
     /// `cmd_enter_room` and `cmd_room_end` (see `autoplay::inject`).
     pub riichi_inject: Option<crate::autoplay::inject::SharedInjectBus>,
+    /// HoloMahjong: the decision window the bridge keeps for autoplay (see
+    /// `autoplay::holomahjong::link`).
+    pub holo: Option<crate::autoplay::holomahjong::link::SharedHoloLink>,
     /// Frontend toast channel, for states a bridge must tell the user about
     /// that no mjai event can carry (Tenhou: a mid-hand rejoin pauses
     /// analysis until the next hand). Wired by both capture backends.
@@ -141,7 +149,8 @@ pub fn for_platform(
         crate::config::Platform::Majsoul => Box::new(
             MajsoulBridge::new(flow_log, session)
                 .with_time_budget(hooks.time_budget)
-                .with_input_watch(hooks.input_watch),
+                .with_input_watch(hooks.input_watch)
+                .with_mouse_reports(hooks.mouse_reports),
         ),
         crate::config::Platform::Tenhou => Box::new(
             TenhouBridge::new(flow_log, session)
@@ -152,6 +161,8 @@ pub fn for_platform(
         crate::config::Platform::RiichiCity => {
             Box::new(RiichiCityBridge::new(flow_log, session).with_inject(hooks.riichi_inject))
         }
-        crate::config::Platform::HoloMahjong => Box::new(HoloMahjongBridge::new(flow_log, session)),
+        crate::config::Platform::HoloMahjong => {
+            Box::new(HoloMahjongBridge::new(flow_log, session).with_link(hooks.holo))
+        }
     }
 }

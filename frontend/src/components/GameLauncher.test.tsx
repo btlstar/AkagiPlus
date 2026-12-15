@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import i18n from '@/i18n'
 import { GameLauncher } from './GameLauncher'
 import { useConfigStore } from '@/stores/configStore'
@@ -49,6 +49,22 @@ describe('GUI game launch', () => {
     await waitFor(() => expect(useConfigStore.getState().config?.platform.kind).toBe('RiichiCity'))
     expect(vi.mocked(invoke).mock.calls.some(([cmd, args]) => cmd === 'update_config' && (args?.newConfig as AppConfig).capture.mode === 'mitm')).toBe(true)
   })
+  it('keeps HoloJong in MITM mode and saves its own executable path', async () => {
+    useConfigStore.setState({ config: { ...config, capture: { ...config.capture, mode: 'chromium' } } })
+    render(<GameLauncher />)
+    fireEvent.change(screen.getByRole('combobox'), { target: { value: 'HoloMahjong' } })
+    await waitFor(() => expect(useConfigStore.getState().config?.platform.kind).toBe('HoloMahjong'))
+    expect(useConfigStore.getState().config?.capture.mode).toBe('mitm')
+    vi.mocked(invoke).mockImplementation(cmd => cmd === 'launch_game' ? Promise.reject('未找到 HoloJong 客户端') : Promise.resolve({ running: false, client_path: '' }))
+    fireEvent.click(screen.getByRole('button', { name: '启动游戏' }))
+    await screen.findByRole('dialog')
+    fireEvent.change(screen.getByLabelText('游戏程序'), { target: { value: 'C:/Games/HoloJong/game.exe' } })
+    const dialog = screen.getByRole('dialog')
+    fireEvent.click(within(dialog).getByRole('button', { name: i18n.t('launcher.save_launch') }))
+    await waitFor(() => expect(useConfigStore.getState().config?.proxy.holomahjong?.client_path).toBe('C:/Games/HoloJong/game.exe'))
+    expect(useConfigStore.getState().config?.proxy.riichicity_unlock).toBeUndefined()
+  })
+
   it('shows path configuration after missing native client', async () => {
     useConfigStore.setState({ config: { ...config, platform: { kind: 'RiichiCity' } } })
     vi.mocked(invoke).mockImplementation(cmd => cmd === 'launch_game' ? Promise.reject('未找到一番街客户端，请选择游戏。') : Promise.resolve({ running: false, client_path: '' }))

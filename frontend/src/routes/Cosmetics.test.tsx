@@ -1,3 +1,4 @@
+import { DEFAULT_MOUSE_PROFILE } from '@/lib/mouseCalibration'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
@@ -54,6 +55,7 @@ function makeConfig(over: {
     autoplay: {
       enabled: false,
       majsoul: {
+        mouse: DEFAULT_MOUSE_PROFILE,
         pre_click_delay_min_ms: 0,
         pre_click_delay_max_ms: 0,
         inter_click_delay_ms: [0, 0],

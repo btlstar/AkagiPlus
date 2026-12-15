@@ -65,7 +65,7 @@ bridge to them.
   circuit breaker (5s → 120s): after a failed call the API is skipped for the
   window, so a dead server costs one slow turn per window instead of a request
   timeout on every decision. `native::build(actor_id, num_players, config,
-  notify_tx)` seeds the session silently; `BotManager::spawn_runner` calls it
+  notify_tx, server_messages)` seeds the session silently; `BotManager::spawn_runner` calls it
   for the reserved names, bypassing the registry / venv path entirely.
 - `api` — `ApiClient` + free `redeem`/`health`: a `reqwest` wrapper over
   the remote inference server (`/v3/react`, `/v3/key`, `/v3/models`,
@@ -96,15 +96,32 @@ bridge to them.
   server redeems the prepaid code into a key itself, so the poll — and the
   buyer's backup email — carry the key rather than a one-time code the app has
   already spent. Pass `false` only to renew an existing key, the one case that
-  needs the raw code, since `renew_key` exists only on `/v3/redeem`; the
-  caller branches on whichever of `OrderResult`'s `key` / `code` is set, not
-  on the flag it sent, so an older server that ignores `redeem` still degrades
-  to the classic flow. (On the Creem create, `redeem: false` is omitted from
+  needs the raw code for `/v3/redeem`'s `renew_key`; pass that key as the
+  create call's `renew_key` too (sent only with `redeem: false`), so the
+  server refuses a key that can't take the product with the redeem's `400`
+  before any payment exists. The caller branches on whichever of
+  `OrderResult`'s `key` / `code` is set, not on the flag it sent, so an older
+  server that ignores `redeem` still degrades to the classic flow. (On the Creem create, `redeem: false` is omitted from
   the wire entirely — the endpoint is shared with subscriptions, where an
   unexpected field risks a `400`.) Prices are server-owned — only the product
   id crosses the wire, and no client secret is embedded in the binary.
   Stateless like `api`; the polling state machine lives in the frontend's
   purchase store, driven through the `native_api_*` IPC commands.
+- `server_message` — the optional `message` notice
+  (`{"level", "code", "text"}`) the server may attach to any response body,
+  success or error, on every `api` and `purchase` route. `api::check` /
+  `api::decode` hand each body to a `ServerMessages` sink, which toasts the
+  text verbatim (title "Online API", toast id `server-message:<code>`) and
+  shows each `code` at most once per game (codeless messages share one slot).
+  `ServerMessages::reset_each_game`, spawned at startup on the `MjaiBus`,
+  clears the seen set on every `start_game` whether or not a bot is enabled.
+  One sink lives in `AppState` and is shared by the `native_api_*` commands and
+  the built-in bot, so a code is deduped across endpoints. Parsing is lenient:
+  a missing or malformed `message` is ignored and never fails the response it
+  rides on; `null` `level`/`code` read as empty. An error body without an
+  `error` key uses the notice's text as the error message. New endpoints should go through
+  `check` + `decode` (or call `ServerMessages::publish_body` on the raw body)
+  to get notices for free.
 - `supervisor` — `run_bot_manager`: constructs the `BotManager` and drives
   its run loop off the `PostTrackerBus`. Tolerates a missing Python runtime
   — the built-in `native` bots need none.

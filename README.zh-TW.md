@@ -1,12 +1,12 @@
 # AkagiPlus
 
-基於 [Akagi 3.9.0](https://github.com/shinkuan/Akagi/releases/tag/v3.9.0) 的麻將 AI 與本機裝扮擴充，提供統一遊戲啟動入口、多平台裝扮外掛，以及 Archer API 三麻 / 四麻引擎接入。
+基於 [Akagi 上游](https://github.com/shinkuan/Akagi) 的麻將 AI 與本機裝扮擴充，提供統一遊戲啟動入口、多平台裝扮外掛，以及 Archer API 三麻 / 四麻引擎接入。
 
-[简体中文](README.md) · [English](README.en.md) · [下載 Windows 版](https://github.com/btlstar/AkagiPlus/releases/tag/v3.9.0-plus.6)
+[简体中文](README.md) · [English](README.en.md) · [下載 Windows 版](https://github.com/btlstar/AkagiPlus/releases/latest)
 
 ## 下載與使用
 
-下載 [AkagiPlus-3.9.0-plus.6-windows-x64.zip](https://github.com/btlstar/AkagiPlus/releases/download/v3.9.0-plus.6/AkagiPlus-3.9.0-plus.6-windows-x64.zip)，完整解壓後執行 `AkagiPlus.exe`，保留相鄰目錄。需要 Windows x64 與 WebView2；無須另裝 Python 或 Node。
+下載 [Windows x64 完整包](https://github.com/btlstar/AkagiPlus/releases/latest)，完整解壓後執行 `AkagiPlus.exe`，保留相鄰目錄。需要 Windows x64 與 WebView2；無須另裝 Python 或 Node。
 
 1. 在「總覽」選擇平台並設定遊戲路徑。
 2. 在「裝扮」啟用或安裝對應外掛；安裝、更新與還原前請先退出遊戲。
@@ -18,21 +18,24 @@
 
 | 平台 | 裝扮外掛 | 使用條件 |
 |---|---|---|
-| [雀魂](plugins/majsoulmax-rs/README.md) | [MajsoulMax-rs](https://github.com/Xerxes-2/MajsoulMax-rs) 0.7.0 | 專用瀏覽器；裝扮使用 MITM 擷取 |
+| [雀魂](plugins/majsoulmax-rs/README.md) | [MajsoulMax-rs](https://github.com/Xerxes-2/MajsoulMax-rs) | 專用瀏覽器；裝扮使用 MITM 擷取 |
 | 天鳳 | — | 瀏覽器擷取與 AI 建議 |
 | [麻雀一番街](docs/RIICHICITY.md) | [RiichiCityStyle](https://github.com/btlstar/RiichiCityStyle) | Windows 用戶端；AI 需要 Proxifier，裝扮無須代理 |
 | [掌心全民麻將](plugins/zhangxinplus/README.md) | [ZhangxinPlus](https://github.com/btlstar/ZhangxinPlus) | 一般立直友人局三麻 / 四麻；無須代理 |
 | [天月麻雀](plugins/amatsuki/README.md) | [AmatsukiStyle](https://github.com/btlstar/AmatsukiStyle) | 一般立直三麻 / 四麻；無須代理 |
+| HoloJong（ホロじゃん） | — | Windows 用戶端；在總覽設定遊戲程式路徑，AI 使用 MITM 擷取 |
+
+HoloJong 請在「總覽」的路徑設定中選擇 Windows 遊戲程式；需要 AI 建議時，將用戶端連線路由到 AkagiPlus 的本機 HTTP 代理。
 
 掌心與天月暫不支援特殊玩法、中途恢復及自動操作。本機裝扮不改變伺服器上的實際擁有物與養成進度。
 
 ## Archer API
 
-內建 Archer API 0.4.6，可分別設定三麻、四麻模型，新對局按人數自動選擇。支援局前連線檢查，以及動作、牌圖與候選權重顯示；候選百分比合計 100%，表示相對權重，並非勝率。
+內建 Archer API，可分別設定三麻、四麻模型，新對局按人數自動選擇。支援局前連線檢查，以及動作、牌圖與候選權重顯示；候選百分比合計 100%，表示相對權重，並非勝率。
 
 在「機器人」頁的 Archer API 卡片取得模型、檢查連線並儲存設定。需要自己的 Archer API 金鑰與 Token 餘額。首次使用若提示環境未安裝，先安裝環境，再啟用四麻、三麻開關。詳見[Archer 設定說明](mjai_bot/archer-api/README.md)。
 
-完整包已包含 Archer；同一[發佈頁](https://github.com/btlstar/AkagiPlus/releases/tag/v3.9.0-plus.6) 也提供獨立外掛 ZIP。
+完整包已包含 Archer；同一[發佈頁](https://github.com/btlstar/AkagiPlus/releases/latest) 也提供獨立外掛 ZIP。
 
 ## 界面預覽
 

@@ -204,11 +204,21 @@ pub async fn update_config(
         let inspector = state.log_session.inspector();
         let rt = state.runtime.clone();
         let syncs = state.syncs_in_flight.clone();
+        let server_messages = state.server_messages.clone();
         let started_flag = state.bot_manager_started.clone();
         tauri::async_runtime::spawn(async move {
-            if let Err(e) =
-                crate::bot::run_bot_manager(cfg_for_bot, events, resp, bs, nb, inspector, rt, syncs)
-                    .await
+            if let Err(e) = crate::bot::run_bot_manager(
+                cfg_for_bot,
+                events,
+                resp,
+                bs,
+                nb,
+                inspector,
+                rt,
+                syncs,
+                server_messages,
+            )
+            .await
             {
                 tracing::error!("Bot manager failed: {e:#}");
                 // Setup failure: clear the flag so a follow-up
@@ -857,6 +867,43 @@ pub async fn replace_delay_script(state: State<'_, AppState>) -> CmdResult<Optio
     crate::autoplay::delay::replace_with_default(&delay_script_path(&state))
         .map(|backup| backup.map(|p| p.display().to_string()))
         .map_err(|e| format!("replace delay.lua: {e}"))
+}
+
+#[tauri::command]
+pub async fn mouse_calibration_status(
+    state: State<'_, AppState>,
+) -> CmdResult<crate::autoplay::majsoul::calibration::CalibrationStatus> {
+    Ok(state.autoplay_context.majsoul_mouse.with(|s| s.status()))
+}
+
+#[tauri::command]
+pub async fn start_mouse_calibration(
+    state: State<'_, AppState>,
+) -> CmdResult<crate::autoplay::majsoul::calibration::CalibrationStatus> {
+    crate::autoplay::majsoul::calibration::start(
+        &state.config,
+        &state.autoplay_context.majsoul_mouse,
+    )
+    .await
+}
+
+#[tauri::command]
+pub async fn cancel_mouse_calibration(
+    state: State<'_, AppState>,
+) -> CmdResult<crate::autoplay::majsoul::calibration::CalibrationStatus> {
+    crate::autoplay::majsoul::calibration::cancel(&state.autoplay_context.majsoul_mouse)
+}
+
+#[tauri::command]
+pub async fn finish_mouse_calibration(
+    state: State<'_, AppState>,
+) -> CmdResult<crate::autoplay::majsoul::calibration::FinishedCalibration> {
+    crate::autoplay::majsoul::calibration::finish(
+        &state.config,
+        &state.autoplay_context.majsoul_mouse,
+        |cfg| persist_config(cfg, &state.config_path).map_err(|e| e.to_string()),
+    )
+    .await
 }
 
 /// Opens an `http(s)://` URL in the user's default browser. Used by the
@@ -1561,6 +1608,7 @@ pub async fn native_api_redeem(
     code: String,
     email: Option<String>,
     renew_key: Option<String>,
+    state: State<'_, AppState>,
 ) -> CmdResult<crate::bot::api::RedeemResponse> {
     crate::bot::api::redeem(
         &base_url,
@@ -1568,6 +1616,7 @@ pub async fn native_api_redeem(
         &code,
         email.as_deref(),
         renew_key.as_deref(),
+        &state.server_messages,
     )
     .await
     .map_err(|e| format!("{e:#}"))
@@ -1579,9 +1628,11 @@ pub async fn native_api_key_status(
     base_url: String,
     proxy: Option<String>,
     key: String,
+    state: State<'_, AppState>,
 ) -> CmdResult<crate::bot::api::KeyStatus> {
     crate::bot::api::ApiClient::new(&base_url, &key, proxy.as_deref().unwrap_or(""))
         .map_err(|e| format!("{e:#}"))?
+        .with_messages(state.server_messages.clone())
         .key_status()
         .await
         .map_err(|e| format!("{e:#}"))
@@ -1593,9 +1644,11 @@ pub async fn native_api_models(
     base_url: String,
     proxy: Option<String>,
     key: String,
+    state: State<'_, AppState>,
 ) -> CmdResult<Vec<crate::bot::api::ModelInfo>> {
     crate::bot::api::ApiClient::new(&base_url, &key, proxy.as_deref().unwrap_or(""))
         .map_err(|e| format!("{e:#}"))?
+        .with_messages(state.server_messages.clone())
         .models()
         .await
         .map_err(|e| format!("{e:#}"))
@@ -1606,10 +1659,15 @@ pub async fn native_api_models(
 pub async fn native_api_health(
     base_url: String,
     proxy: Option<String>,
+    state: State<'_, AppState>,
 ) -> CmdResult<crate::bot::api::Health> {
-    crate::bot::api::health(&base_url, proxy.as_deref().unwrap_or(""))
-        .await
-        .map_err(|e| format!("{e:#}"))
+    crate::bot::api::health(
+        &base_url,
+        proxy.as_deref().unwrap_or(""),
+        &state.server_messages,
+    )
+    .await
+    .map_err(|e| format!("{e:#}"))
 }
 
 // ---------- Whole-game review (native API, `/v3/review*`) ----------
@@ -1682,6 +1740,7 @@ pub async fn native_api_review_history_game(
 
     crate::bot::api::ApiClient::new(&base_url, &key, proxy.as_deref().unwrap_or(""))
         .map_err(|e| format!("{e:#}"))?
+        .with_messages(state.server_messages.clone())
         .submit_review(model.as_deref(), Some(seat), events)
         .await
         .map_err(|e| format!("{e:#}"))
@@ -1695,9 +1754,11 @@ pub async fn native_api_review_status(
     proxy: Option<String>,
     key: String,
     review_id: String,
+    state: State<'_, AppState>,
 ) -> CmdResult<crate::bot::api::ReviewJobStatus> {
     crate::bot::api::ApiClient::new(&base_url, &key, proxy.as_deref().unwrap_or(""))
         .map_err(|e| format!("{e:#}"))?
+        .with_messages(state.server_messages.clone())
         .review_status(&review_id)
         .await
         .map_err(|e| format!("{e:#}"))
@@ -1710,9 +1771,11 @@ pub async fn native_api_review_share(
     proxy: Option<String>,
     key: String,
     review_id: String,
+    state: State<'_, AppState>,
 ) -> CmdResult<crate::bot::api::ShareIssued> {
     crate::bot::api::ApiClient::new(&base_url, &key, proxy.as_deref().unwrap_or(""))
         .map_err(|e| format!("{e:#}"))?
+        .with_messages(state.server_messages.clone())
         .review_share(&review_id)
         .await
         .map_err(|e| format!("{e:#}"))
@@ -1724,9 +1787,11 @@ pub async fn native_api_list_shares(
     base_url: String,
     proxy: Option<String>,
     key: String,
+    state: State<'_, AppState>,
 ) -> CmdResult<Vec<crate::bot::api::ShareEntry>> {
     crate::bot::api::ApiClient::new(&base_url, &key, proxy.as_deref().unwrap_or(""))
         .map_err(|e| format!("{e:#}"))?
+        .with_messages(state.server_messages.clone())
         .shares()
         .await
         .map_err(|e| format!("{e:#}"))
@@ -1740,9 +1805,11 @@ pub async fn native_api_revoke_share(
     proxy: Option<String>,
     key: String,
     share_id: String,
+    state: State<'_, AppState>,
 ) -> CmdResult<()> {
     crate::bot::api::ApiClient::new(&base_url, &key, proxy.as_deref().unwrap_or(""))
         .map_err(|e| format!("{e:#}"))?
+        .with_messages(state.server_messages.clone())
         .revoke_share(&share_id)
         .await
         .map_err(|e| format!("{e:#}"))
@@ -1762,17 +1829,27 @@ pub async fn native_api_revoke_share(
 /// `redeem: true` has the server turn the prepaid code into an API key
 /// itself, so the poll and the buyer's email both carry the key. Pass `false`
 /// only to renew an existing key, which needs the raw code for
-/// `/v3/redeem`'s `renew_key`.
+/// `/v3/redeem`'s `renew_key`; pass that key as `renew_key` too, so the
+/// server refuses a key that can't take the product before any payment.
 #[tauri::command]
 pub async fn native_api_create_order(
     base_url: String,
     proxy: Option<String>,
     product: String,
     redeem: bool,
+    renew_key: Option<String>,
+    state: State<'_, AppState>,
 ) -> CmdResult<crate::bot::purchase::CreatedOrder> {
-    crate::bot::purchase::create_order(&base_url, proxy.as_deref().unwrap_or(""), &product, redeem)
-        .await
-        .map_err(|e| format!("{e:#}"))
+    crate::bot::purchase::create_order(
+        &base_url,
+        proxy.as_deref().unwrap_or(""),
+        &product,
+        redeem,
+        renew_key.as_deref(),
+        &state.server_messages,
+    )
+    .await
+    .map_err(|e| format!("{e:#}"))
 }
 
 /// Poll a one-time purchase (`POST /paypal/order-result`, no auth).
@@ -1784,10 +1861,17 @@ pub async fn native_api_order_result(
     proxy: Option<String>,
     order_id: String,
     claim: String,
+    state: State<'_, AppState>,
 ) -> CmdResult<crate::bot::purchase::OrderResult> {
-    crate::bot::purchase::order_result(&base_url, proxy.as_deref().unwrap_or(""), &order_id, &claim)
-        .await
-        .map_err(|e| format!("{e:#}"))
+    crate::bot::purchase::order_result(
+        &base_url,
+        proxy.as_deref().unwrap_or(""),
+        &order_id,
+        &claim,
+        &state.server_messages,
+    )
+    .await
+    .map_err(|e| format!("{e:#}"))
 }
 
 /// Start a subscription (`POST /paypal/create-subscription`, no auth). Not
@@ -1797,10 +1881,16 @@ pub async fn native_api_create_subscription(
     base_url: String,
     proxy: Option<String>,
     product: String,
+    state: State<'_, AppState>,
 ) -> CmdResult<crate::bot::purchase::CreatedSubscription> {
-    crate::bot::purchase::create_subscription(&base_url, proxy.as_deref().unwrap_or(""), &product)
-        .await
-        .map_err(|e| format!("{e:#}"))
+    crate::bot::purchase::create_subscription(
+        &base_url,
+        proxy.as_deref().unwrap_or(""),
+        &product,
+        &state.server_messages,
+    )
+    .await
+    .map_err(|e| format!("{e:#}"))
 }
 
 /// Poll a subscription (`POST /paypal/subscription-result`, no auth). On
@@ -1811,12 +1901,14 @@ pub async fn native_api_subscription_result(
     proxy: Option<String>,
     subscription_id: String,
     claim: String,
+    state: State<'_, AppState>,
 ) -> CmdResult<crate::bot::purchase::SubscriptionResult> {
     crate::bot::purchase::subscription_result(
         &base_url,
         proxy.as_deref().unwrap_or(""),
         &subscription_id,
         &claim,
+        &state.server_messages,
     )
     .await
     .map_err(|e| format!("{e:#}"))
@@ -1826,20 +1918,25 @@ pub async fn native_api_subscription_result(
 /// endpoint for both one-time and subscription products. Not idempotent —
 /// each call opens a fresh checkout.
 ///
-/// `redeem` mirrors `native_api_create_order`: one-time products only,
-/// `true` has the poll return the API key directly instead of a redeem code.
+/// `redeem` and `renew_key` mirror `native_api_create_order`: one-time
+/// products only, `true` has the poll return the API key directly instead of
+/// a redeem code.
 #[tauri::command]
 pub async fn native_api_create_checkout(
     base_url: String,
     proxy: Option<String>,
     product: String,
     redeem: bool,
+    renew_key: Option<String>,
+    state: State<'_, AppState>,
 ) -> CmdResult<crate::bot::purchase::CreatedCheckout> {
     crate::bot::purchase::create_checkout(
         &base_url,
         proxy.as_deref().unwrap_or(""),
         &product,
         redeem,
+        renew_key.as_deref(),
+        &state.server_messages,
     )
     .await
     .map_err(|e| format!("{e:#}"))
@@ -1855,12 +1952,14 @@ pub async fn native_api_checkout_result(
     proxy: Option<String>,
     checkout_id: String,
     claim: String,
+    state: State<'_, AppState>,
 ) -> CmdResult<crate::bot::purchase::OrderResult> {
     crate::bot::purchase::checkout_result(
         &base_url,
         proxy.as_deref().unwrap_or(""),
         &checkout_id,
         &claim,
+        &state.server_messages,
     )
     .await
     .map_err(|e| format!("{e:#}"))
@@ -1935,6 +2034,10 @@ macro_rules! ipc_handlers {
             $crate::ipc::commands::open_external_url,
             $crate::ipc::commands::delay_script_status,
             $crate::ipc::commands::replace_delay_script,
+            $crate::ipc::commands::mouse_calibration_status,
+            $crate::ipc::commands::start_mouse_calibration,
+            $crate::ipc::commands::cancel_mouse_calibration,
+            $crate::ipc::commands::finish_mouse_calibration,
             $crate::ipc::commands::list_log_sessions,
             $crate::ipc::commands::read_log_session,
             $crate::ipc::commands::subscribe_log_events,

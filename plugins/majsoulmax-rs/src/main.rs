@@ -86,7 +86,7 @@ async fn main() -> Result<()> {
     };
     let stdin=io::stdin();
     let mut output=io::BufWriter::new(io::stdout().lock());
-    writeln!(output,"{}",json!({"ready":true,"protocol":1,"snapshot":"MajsoulMax-rs 0.7.0 / 0.16.293-4.0.51"}))?;
+    writeln!(output,"{}",json!({"ready":true,"protocol":1,"snapshot":"MajsoulMax-rs 0.7.0 / 0.16.299-4.0.51"}))?;
     output.flush()?;
     for line in stdin.lock().lines() {
         let line=line?;

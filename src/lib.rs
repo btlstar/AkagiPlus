@@ -142,6 +142,7 @@ pub fn run() {
 
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_notification::init())
         .plugin(
             tauri_plugin_window_state::Builder::default()
                 // The overlay's geometry is still saved and restored, but not
@@ -240,6 +241,13 @@ pub fn run() {
                     analysis_cache_for_runner,
                 ));
 
+                tauri::async_runtime::spawn(
+                    state
+                        .server_messages
+                        .clone()
+                        .reset_each_game(mjai_bus.subscribe()),
+                );
+
                 // History recorder. Subscribes to the shared MjaiBus and
                 // finalises one GameRecord per `EndGame`. The platform tag
                 // is taken from the active bridge selection at startup;
@@ -252,6 +260,21 @@ pub fn run() {
                     history_rx,
                 ));
 
+                // Majsoul mouse calibration. Runs regardless of
+                // `autoplay.enabled`: calibrating is the user playing with
+                // autoplay off.
+                if let Some(dir) = state.config_path.parent() {
+                    let session = autoplay::majsoul::calibration::Session::load(
+                        dir.join("mouse_calibration"),
+                    );
+                    state.autoplay_context.majsoul_mouse.with(|s| *s = session);
+                }
+                tauri::async_runtime::spawn(autoplay::majsoul::calibration::service::run(
+                    state.autoplay_context.clone(),
+                    mjai_bus.clone(),
+                    state.config.clone(),
+                ));
+
                 if bot_enabled {
                     let cfg_for_bot = state.config.clone();
                     let events_for_bot = post_tracker_bus.clone();
@@ -261,6 +284,7 @@ pub fn run() {
                     let inspector = state.log_session.inspector();
                     let rt = runtime.clone();
                     let syncs = state.syncs_in_flight.clone();
+                    let server_messages = state.server_messages.clone();
                     state
                         .bot_manager_started
                         .store(true, std::sync::atomic::Ordering::SeqCst);
@@ -274,6 +298,7 @@ pub fn run() {
                             inspector,
                             rt,
                             syncs,
+                            server_messages,
                         )
                         .await
                         {

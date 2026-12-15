@@ -16,6 +16,7 @@ RiichiCityStyle 装扮在「装扮」页安装、更新和还原；仅装扮无�
 天月麻雀：选择 mahjongP.exe，AmatsukiStyle 默认启用，登录后恢复本地大厅装扮。
 天月通过本地消息提供普通立直 AI，无需代理或证书，客户端重启后自动重新连接。
 天凤：保留原有浏览器启动、捕获与 AI 功能。
+HoloJong：在「总览」选择 Windows 游戏程序。AI 建议需要将客户端连接路由到本机 MITM 捕获代理。
 
 天月与掌心的特殊玩法、中途恢复和自动操作暂不支持。
 掌心头像和语音尚未完整适配。装扮与 AI 的具体范围见对应插件使用说明。
@@ -34,6 +35,6 @@ AmatsukiStyle：https://github.com/btlstar/AmatsukiStyle
 使用用户目录配置时保留 %APPDATA%/akagiplus。不要分享个人密钥或证书。
 保留用户目录 akagiplus/riichicity-local 与 akagiplus/zhangxinplus 中的原始恢复备份。
 天月本地装扮选择位于 %LOCALAPPDATA%/AmatsukiStyle/profiles。
-版本：v@VERSION@，基于 Akagi 3.9.0。
-下载：https://github.com/btlstar/AkagiPlus/releases/tag/v@VERSION@
+版本：v@VERSION@，基于 Akagi 上游。
+下载：https://github.com/btlstar/AkagiPlus/releases/latest
 许可见 LICENSE.txt、NOTICE、LICENSES；MajsoulMax 源码及 GPL 许可随包提供。

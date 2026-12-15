@@ -1,6 +1,6 @@
 # AkagiPlus 的 MajsoulMax-rs 组件
 
-基于 MajsoulMax-rs 0.7.0，资源与协议快照为 0.16.293-4.0.51。
+基于 MajsoulMax-rs。组件版本和资源、协议快照见 [SOURCE.json](SOURCE.json)。
 保留 GPL-3.0 许可，源码与构建文件随组件提供。来源及原始文件校验值见 SOURCE.json。
 
 ## 使用

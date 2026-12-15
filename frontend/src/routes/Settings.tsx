@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 import { Link, useBlocker } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
+import type { TFunction } from 'i18next'
+import { toast as severityToast } from '@/components/ui/sonner'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -26,6 +28,8 @@ import { invoke } from '@/lib/tauri'
 import { useSidebar } from '@/hooks/useSidebar'
 import { useCaptureStore } from '@/stores/captureStore'
 import { useConfigStore } from '@/stores/configStore'
+import { useMouseCalibrationStore } from '@/stores/mouseCalibrationStore'
+import { DEFAULT_MOUSE_PROFILE, autoplayBlock, formatGames } from '@/lib/mouseCalibration'
 import {
   SCALE_DEFAULT,
   SCALE_MAX,
@@ -59,6 +63,8 @@ import type {
   DelayMode,
   DelayModelConfig,
   MsRange,
+  MouseProfile,
+  ClickMode,
   DetectedBrowser,
   GithubMirrorMode,
   NetworkConfig,
@@ -77,7 +83,9 @@ export function Settings() {
   // moment the draft combines the two, from either direction (platform
   // switched to Riichi City while autoplay is on, or autoplay switched on
   // while the platform is Riichi City).
-  const [rcAutoplayWarnOpen, setRcAutoplayWarnOpen] = useState(false)
+  // The platform whose injected autoplay was just switched on, while its
+  // risk warning is up.
+  const [injectWarn, setInjectWarn] = useState<PlatformKind | null>(null)
 
   useEffect(() => {
     // Sync the editable draft from the store when it (re)loads.
@@ -214,11 +222,7 @@ export function Settings() {
 
       <OverlayCard draft={draft} setDraft={setDraft} />
 
-      <PlatformCard
-        draft={draft}
-        setDraft={setDraft}
-        onRiichiCityAutoplay={() => setRcAutoplayWarnOpen(true)}
-      />
+      <PlatformCard draft={draft} setDraft={setDraft} onInjectedAutoplay={setInjectWarn} />
 
       <CaptureCard draft={draft} setDraft={setDraft} />
 
@@ -288,11 +292,7 @@ export function Settings() {
         </CardContent>
       </Card>
 
-      <AutoplayCard
-        draft={draft}
-        setDraft={setDraft}
-        onRiichiCityAutoplay={() => setRcAutoplayWarnOpen(true)}
-      />
+      <AutoplayCard draft={draft} setDraft={setDraft} onInjectedAutoplay={setInjectWarn} />
 
       <NetworkCard draft={draft} setDraft={setDraft} />
 
@@ -325,17 +325,28 @@ export function Settings() {
         </DialogContent>
       </Dialog>
 
-      <Dialog open={rcAutoplayWarnOpen} onOpenChange={setRcAutoplayWarnOpen}>
+      <Dialog
+        open={injectWarn !== null}
+        onOpenChange={(open) => {
+          if (!open) setInjectWarn(null)
+        }}
+      >
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>{t('settings.autoplay.rc_warning_title')}</DialogTitle>
+            <DialogTitle>
+              {t('settings.autoplay.inject_warning_title', {
+                platform: injectWarn ? t(platformInfo(injectWarn).labelKey) : '',
+              })}
+            </DialogTitle>
             <DialogDescription>
-              {t('settings.autoplay.rc_warning_desc')}
+              {t('settings.autoplay.inject_warning_desc', {
+                platform: injectWarn ? t(platformInfo(injectWarn).labelKey) : '',
+              })}
             </DialogDescription>
           </DialogHeader>
           <DialogFooter className="bg-transparent p-0 border-0 mx-0 mb-0">
-            <Button size="sm" onClick={() => setRcAutoplayWarnOpen(false)}>
-              {t('settings.autoplay.rc_warning_ack')}
+            <Button size="sm" onClick={() => setInjectWarn(null)}>
+              {t('settings.autoplay.inject_warning_ack')}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -691,6 +702,7 @@ function RangeField({
   max,
   step,
   onChange,
+  disabled,
 }: {
   label: string
   hint?: string
@@ -698,6 +710,7 @@ function RangeField({
   max: number
   step: number
   onChange: (v: MsRange) => void
+  disabled?: boolean
 }) {
   const [lo, hi] = value
   return (
@@ -715,6 +728,7 @@ function RangeField({
         value={[lo, hi]}
         onValueChange={(v) => onChange([v[0] ?? lo, v[1] ?? hi])}
         aria-label={label}
+        disabled={disabled}
       />
       {hint && <span className="text-xs text-muted-foreground">{hint}</span>}
     </div>
@@ -793,21 +807,35 @@ function UiScaleField() {
   )
 }
 
+// A hidden page barely renders, and the client reports its frames with cursor movement per hand.
+function warnKeepMajsoulVisible(t: TFunction) {
+  severityToast.warning(t('settings.autoplay.keep_visible_title'), {
+    id: 'majsoul-keep-visible',
+    description: t('settings.autoplay.keep_visible_desc'),
+    duration: 15_000,
+  })
+}
+
 function PlatformCard({
   draft,
   setDraft,
-  onRiichiCityAutoplay,
+  onInjectedAutoplay,
 }: {
   draft: AppConfig
   setDraft: (c: AppConfig) => void
-  onRiichiCityAutoplay: () => void
+  onInjectedAutoplay: (kind: PlatformKind) => void
 }) {
   const { t } = useTranslation()
+  const mouseStatus = useMouseCalibrationStore((s) => s.status)
   const current = draft.platform.kind
   const setKind = (kind: PlatformKind) => {
     if (kind === current) return
-    if (kind === 'RiichiCity' && (draft.autoplay?.enabled ?? false)) {
-      onRiichiCityAutoplay()
+    if (platformInfo(kind).autoplayInjects && (draft.autoplay?.enabled ?? false)) {
+      onInjectedAutoplay(kind)
+    }
+    const next = { ...draft, platform: { kind } }
+    if (kind === 'Majsoul' && (draft.autoplay?.enabled ?? false) && !autoplayBlock(next, mouseStatus)) {
+      warnKeepMajsoulVisible(t)
     }
     // If the user hasn't customised the Chromium start URL, swap it to
     // the new platform's default so the next launch lands on the right
@@ -864,11 +892,11 @@ function PlatformCard({
 function AutoplayCard({
   draft,
   setDraft,
-  onRiichiCityAutoplay,
+  onInjectedAutoplay,
 }: {
   draft: AppConfig
   setDraft: (c: AppConfig) => void
-  onRiichiCityAutoplay: () => void
+  onInjectedAutoplay: (kind: PlatformKind) => void
 }) {
   const { t } = useTranslation()
   const ap = draft.autoplay ?? {
@@ -883,16 +911,21 @@ function AutoplayCard({
       click_retries: 2,
       reload_after_failures: 3,
       dealer_first_discard_extra_delay_ms: [2000, 3000],
+      mouse: DEFAULT_MOUSE_PROFILE,
     },
     delay: defaultDelayModel(),
   }
   const delay = ap.delay ?? defaultDelayModel()
   const captureIsChromium = draft.capture?.mode === 'chromium'
-  // Riichi City autoplay runs through the MITM proxy (frame injection), so
-  // the Chromium-mode requirement only applies to the click platforms.
-  const platformIsRiichiCity = draft.platform?.kind === 'RiichiCity'
-  // Observe-only platforms: no input path exists, whatever the capture mode.
-  const platformHasNoAutoplay = draft.platform?.kind === 'HoloMahjong'
+  const mouseStatus = useMouseCalibrationStore((s) => s.status)
+  const openCalibrationPrompt = useMouseCalibrationStore((s) => s.openPrompt)
+  // Mahjong Soul autoplay is refused until the user's mouse habits are
+  // calibrated, and while a calibration records.
+  const block = autoplayBlock(draft, mouseStatus)
+  const isMajsoul = draft.platform?.kind === 'Majsoul'
+  // Injected autoplay runs through the MITM proxy, so the Chromium-mode
+  // requirement only applies to the platforms whose autoplay acts on a page.
+  const platformInjects = platformInfo(draft.platform.kind).autoplayInjects
   const setApField = (patch: Partial<typeof ap>) =>
     setDraft({ ...draft, autoplay: { ...ap, ...patch } })
   const setMajsoulField = (patch: Partial<typeof ap.majsoul>) =>
@@ -905,6 +938,7 @@ function AutoplayCard({
       ...draft,
       autoplay: { ...ap, delay: { ...delay, ...patch } },
     })
+  if (draft.platform.kind === 'HoloMahjong') return <Card><CardHeader><CardTitle>{t('settings.autoplay.title')}</CardTitle></CardHeader><CardContent className="text-sm text-muted-foreground">{t('settings.autoplay.unsupported_platform')}</CardContent></Card>
   if (draft.platform.kind === 'Amatsuki') return <Card><CardHeader><CardTitle>{t('settings.autoplay.title')}</CardTitle></CardHeader><CardContent className="text-sm text-muted-foreground">{t('platform.native_advice_only')}</CardContent></Card>
   if (draft.platform.kind === 'Zhangxin') return <Card><CardHeader><CardTitle>{t('settings.autoplay.title')}</CardTitle></CardHeader><CardContent className="text-sm text-muted-foreground">{t('platform.native_advice_only')}</CardContent></Card>
   return (
@@ -917,19 +951,30 @@ function AutoplayCard({
           label={t('settings.autoplay.enable')}
           value={ap.enabled}
           onChange={(v) => {
+            if (v && block === 'calibrate') {
+              openCalibrationPrompt()
+              return
+            }
+            if (v && block === 'calibrating') return
             setApField({ enabled: v })
-            if (v && platformIsRiichiCity) onRiichiCityAutoplay()
+            if (v && platformInjects) onInjectedAutoplay(draft.platform.kind)
+            if (v && isMajsoul) warnKeepMajsoulVisible(t)
           }}
         />
         <p className="text-xs text-muted-foreground">
           {t('settings.autoplay.enable_help')}
         </p>
-        {ap.enabled && platformHasNoAutoplay && (
+        {block === 'calibrating' && (
           <p className="text-xs text-amber-500">
-            {t('settings.autoplay.unsupported_platform')}
+            {t('settings.autoplay.mouse.blocked_calibrating')}
           </p>
         )}
-        {ap.enabled && !captureIsChromium && !platformIsRiichiCity && !platformHasNoAutoplay && (
+        {block === 'calibrate' && ap.enabled && (
+          <p className="text-xs text-amber-500">
+            {t('settings.autoplay.mouse.blocked_uncalibrated')}
+          </p>
+        )}
+        {ap.enabled && !captureIsChromium && !platformInjects && (
           <p className="text-xs text-amber-500">
             {t('settings.autoplay.requires_chromium')}
           </p>
@@ -1000,21 +1045,6 @@ function AutoplayCard({
           onChange={(v) => setMajsoulField({ inter_click_delay_ms: v })}
         />
         <RangeField
-          label={t('settings.autoplay.hover_delay')}
-          hint={t('settings.autoplay.hover_delay_hint')}
-          value={ap.majsoul.hover_delay_ms}
-          max={1000}
-          step={10}
-          onChange={(v) => setMajsoulField({ hover_delay_ms: v })}
-        />
-        <RangeField
-          label={t('settings.autoplay.click_hold')}
-          value={ap.majsoul.click_hold_ms}
-          max={500}
-          step={10}
-          onChange={(v) => setMajsoulField({ click_hold_ms: v })}
-        />
-        <RangeField
           label={t('settings.autoplay.verify_input')}
           hint={t('settings.autoplay.verify_input_hint')}
           value={ap.majsoul.verify_input_ms}
@@ -1062,11 +1092,198 @@ function AutoplayCard({
           step={100}
           onChange={(v) => setMajsoulField({ dealer_first_discard_extra_delay_ms: v })}
         />
+        {isMajsoul && (
+          <MouseHabitSection
+            majsoul={ap.majsoul}
+            setMajsoulField={setMajsoulField}
+            onCalibrate={openCalibrationPrompt}
+          />
+        )}
         <p className="text-xs text-muted-foreground">
           {t('settings.autoplay.platform_note')}
         </p>
       </CardContent>
     </Card>
+  )
+}
+
+/** The user's calibrated mouse habits, editable once calibrated. */
+function MouseHabitSection({
+  majsoul,
+  setMajsoulField,
+  onCalibrate,
+}: {
+  majsoul: AppConfig['autoplay']['majsoul']
+  setMajsoulField: (patch: Partial<AppConfig['autoplay']['majsoul']>) => void
+  onCalibrate: () => void
+}) {
+  const { t, i18n } = useTranslation()
+  const status = useMouseCalibrationStore((s) => s.status)
+  const profile = majsoul.mouse ?? DEFAULT_MOUSE_PROFILE
+  const setProfile = (patch: Partial<MouseProfile>) =>
+    setMajsoulField({ mouse: { ...profile, ...patch } })
+  const locked = !profile.calibrated
+  const calibrating = !!status?.active
+  const date = profile.calibrated_at
+    ? new Date(profile.calibrated_at).toLocaleDateString(i18n.language)
+    : ''
+  const num = (v: string, fallback: number) => {
+    const n = Number(v)
+    return v.trim() !== '' && Number.isFinite(n) ? n : fallback
+  }
+  const rate = profile.move_rate
+  return (
+    <div className="grid gap-4 rounded-lg border border-border p-3">
+      <div className="flex items-start justify-between gap-3">
+        <div className="grid gap-1">
+          <Label>{t('settings.autoplay.mouse.title')}</Label>
+          <span className="text-xs text-muted-foreground">
+            {profile.calibrated
+              ? t('settings.autoplay.mouse.calibrated_on', {
+                  date,
+                  games: formatGames(profile.sample_games),
+                  kyoku: profile.sample_kyoku,
+                })
+              : t('settings.autoplay.mouse.not_calibrated')}
+          </span>
+        </div>
+        <Button size="sm" variant="outline" disabled={calibrating} onClick={onCalibrate}>
+          {profile.calibrated
+            ? t('settings.autoplay.mouse.recalibrate')
+            : t('settings.autoplay.mouse.calibrate')}
+        </Button>
+      </div>
+      <p className="text-xs text-muted-foreground">{t('settings.autoplay.mouse.help')}</p>
+      {locked && (
+        <p className="text-xs text-amber-500">{t('settings.autoplay.mouse.locked')}</p>
+      )}
+      <Field
+        label={t('settings.autoplay.mouse.field_move_rate')}
+        hint={t('settings.autoplay.mouse.move_rate_hint')}
+      >
+        <div className="grid grid-cols-3 gap-2">
+          {(['low', 'median', 'high'] as const).map((k) => (
+            <Input
+              key={k}
+              type="number"
+              inputMode="decimal"
+              min={0}
+              step={0.5}
+              disabled={locked}
+              aria-label={t(`settings.autoplay.mouse.rate_${k}`)}
+              title={t(`settings.autoplay.mouse.rate_${k}`)}
+              value={Number(rate[k].toFixed(2))}
+              onChange={(e) =>
+                setProfile({
+                  move_rate: { ...rate, [k]: Math.max(0, num(e.target.value, rate[k])) },
+                })
+              }
+            />
+          ))}
+        </div>
+      </Field>
+      <div className="grid grid-cols-2 gap-2">
+        {(['own_active', 'other_active'] as const).map((k) => (
+          <Field key={k} label={t(`settings.autoplay.mouse.field_${k}`)}>
+            <Input
+              type="number"
+              inputMode="numeric"
+              min={1}
+              max={95}
+              step={1}
+              disabled={locked}
+              value={Math.round(profile[k] * 100)}
+              onChange={(e) =>
+                setProfile({
+                  [k]: Math.min(0.95, Math.max(0.01, num(e.target.value, profile[k] * 100) / 100)),
+                })
+              }
+            />
+          </Field>
+        ))}
+      </div>
+      <p className="-mt-2 text-xs text-muted-foreground">
+        {t('settings.autoplay.mouse.active_hint')}
+      </p>
+      <Field
+        label={t('settings.autoplay.mouse.field_speed')}
+        hint={t('settings.autoplay.mouse.speed_hint')}
+      >
+        <div className="grid grid-cols-2 gap-2">
+          {[0, 1].map((i) => (
+            <Input
+              key={i}
+              type="number"
+              inputMode="decimal"
+              min={0.05}
+              step={0.05}
+              disabled={locked}
+              value={Number(profile.speed[i].toFixed(2))}
+              onChange={(e) => {
+                const speed: [number, number] = [profile.speed[0], profile.speed[1]]
+                speed[i] = Math.max(0.05, num(e.target.value, speed[i]))
+                setProfile({ speed })
+              }}
+            />
+          ))}
+        </div>
+      </Field>
+      <RangeField
+        label={t('settings.autoplay.mouse.field_approach_ms')}
+        hint={t('settings.autoplay.mouse.approach_hint')}
+        value={profile.approach_ms}
+        max={2500}
+        step={10}
+        disabled={locked}
+        onChange={(v) => setProfile({ approach_ms: v })}
+      />
+      <RangeField
+        label={t('settings.autoplay.hover_delay')}
+        hint={t('settings.autoplay.hover_delay_hint')}
+        value={majsoul.hover_delay_ms}
+        max={1500}
+        step={10}
+        onChange={(v) => setMajsoulField({ hover_delay_ms: v })}
+      />
+      <RangeField
+        label={t('settings.autoplay.click_hold')}
+        value={majsoul.click_hold_ms}
+        max={600}
+        step={10}
+        onChange={(v) => setMajsoulField({ click_hold_ms: v })}
+      />
+      <Field
+        label={t('settings.autoplay.mouse.field_click_mode')}
+        hint={t('settings.autoplay.mouse.click_mode_hint')}
+      >
+        <Select
+          value={profile.click_mode}
+          disabled={locked}
+          onValueChange={(v) => setProfile({ click_mode: v as ClickMode })}
+        >
+          <SelectTrigger className="w-full">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="single">{t('settings.autoplay.mouse.click_single')}</SelectItem>
+            <SelectItem value="double">{t('settings.autoplay.mouse.click_double')}</SelectItem>
+          </SelectContent>
+        </Select>
+      </Field>
+      {profile.click_mode === 'double' && (
+        <RangeField
+          label={t('settings.autoplay.mouse.field_double_click_ms')}
+          value={profile.double_click_ms}
+          max={1500}
+          step={10}
+          disabled={locked}
+          onChange={(v) => setProfile({ double_click_ms: v })}
+        />
+      )}
+      <p className="text-xs tabular-nums text-muted-foreground">
+        {t('settings.autoplay.mouse.frame_ratio', { ratio: profile.frame_ratio.toFixed(2) })}
+      </p>
+    </div>
   )
 }
 
